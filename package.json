@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "RepoGuard AI — Challenge 4 Developer Tools & AI Engineering: AI code reviewer, security auditor, complexity analyzer, and unit test generator powered by @google/genai.",
   "type": "module",
-  "main": "server.js",
   "engines": {
     "node": ">=20.0.0"
   },

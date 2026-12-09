@@ -23,9 +23,10 @@ RepoGuard AI is a lightweight, high-contrast web application for automated code 
 ```text
 repoguard-ai/
 ├── api/
-│   ├── analyze.js         # POST /api/analyze Vercel/Node handler + @google/genai audit
+│   ├── analyze.js         # POST /api/analyze Vercel/Node default serverless handler
 │   └── health.js          # GET /api/health Vercel/Node readiness endpoint
 ├── lib/
+│   ├── analyzer.js        # @google/genai structured audit engine + result normalizer
 │   ├── env.js             # Zero-dependency .env loader (never overrides host env vars)
 │   └── validation.js      # Strict payload validation + deterministic security pre-checks
 ├── public/
@@ -36,9 +37,10 @@ repoguard-ai/
 │   └── validation.test.js # Unit tests using Node's built-in node:test runner
 ├── .env.example           # Environment template (copy to .env locally)
 ├── .gitignore             # Excludes .env*, node_modules/, dist/, build/, etc.
+├── .vercelignore          # Excludes local-only server.js, tests/, and .env* on Vercel
 ├── package.json           # Single production dependency: @google/genai
 ├── server.js              # Local HTTP server with security headers & rate limiting
-└── vercel.json            # Vercel static (public/) + serverless (/api/*) routing & headers
+└── vercel.json            # Vercel static (public/) + serverless (/api/*) config & headers
 ```
 
 ---

@@ -4,16 +4,14 @@ import { Readable } from "node:stream";
 import {
   MAX_BODY_BYTES,
   MAX_CODE_CHARS,
+  getConfiguredModel,
   isValidApiKey,
   maskSecret,
   runDeterministicPreChecks,
   validateAnalyzePayload,
 } from "../lib/validation.js";
-import handler, {
-  analyzeCode,
-  getConfiguredModel,
-  normalizeAuditResult,
-} from "../api/analyze.js";
+import { analyzeCode, normalizeAuditResult } from "../lib/analyzer.js";
+import handler from "../api/analyze.js";
 import healthHandler from "../api/health.js";
 
 function createMockRes() {

@@ -9,20 +9,6 @@
       "includeFiles": "lib/**"
     }
   },
-  "rewrites": [
-    {
-      "source": "/api/analyze",
-      "destination": "/api/analyze.js"
-    },
-    {
-      "source": "/api/health",
-      "destination": "/api/health.js"
-    },
-    {
-      "source": "/",
-      "destination": "/index.html"
-    }
-  ],
   "headers": [
     {
       "source": "/(.*)",
