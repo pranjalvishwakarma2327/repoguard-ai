@@ -371,9 +371,14 @@ export async function analyzeCode(input, options = {}) {
 }
 
 function sendJson(res, statusCode, payload) {
+  if (res.writableEnded) {
+    return;
+  }
   res.statusCode = statusCode;
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
+  if (!res.headersSent) {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+  }
   res.end(JSON.stringify(payload));
 }
 
@@ -484,46 +489,56 @@ async function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
  * @param {{ analyzeFn?: typeof analyzeCode }} [options]
  */
 export async function handler(req, res, options = {}) {
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
-    return sendJson(res, 405, { error: "Method not allowed. Use POST /api/analyze." });
-  }
-
-  const contentType = String(req.headers?.["content-type"] || "");
-  if (!contentType.toLowerCase().includes("application/json")) {
-    return sendJson(res, 415, {
-      error: "Unsupported Media Type. Send Content-Type: application/json.",
-    });
-  }
-
-  let body;
   try {
-    body = await readJsonBody(req);
-  } catch (err) {
-    return sendJson(res, err.statusCode || 400, { error: err.message });
-  }
+    const method = String(req?.method || "").toUpperCase();
+    if (method !== "POST") {
+      if (!res.headersSent) {
+        res.setHeader("Allow", "POST");
+      }
+      return sendJson(res, 405, { error: "Method not allowed. Use POST /api/analyze." });
+    }
 
-  const validation = validateAnalyzePayload(body);
-  if (!validation.ok) {
-    return sendJson(res, 400, {
-      error: validation.error,
-      field: validation.field || null,
+    const contentType = String(req?.headers?.["content-type"] || "");
+    if (!contentType.toLowerCase().includes("application/json")) {
+      return sendJson(res, 415, {
+        error: "Unsupported Media Type. Send Content-Type: application/json.",
+      });
+    }
+
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, err.statusCode || 400, { error: err.message });
+    }
+
+    const validation = validateAnalyzePayload(body);
+    if (!validation.ok) {
+      return sendJson(res, 400, {
+        error: validation.error,
+        field: validation.field || null,
+      });
+    }
+
+    const runAnalysis = options.analyzeFn || analyzeCode;
+
+    try {
+      const result = await runAnalysis(validation.value);
+      return sendJson(res, 200, result);
+    } catch (err) {
+      const statusCode = err?.statusCode && Number.isInteger(err.statusCode) ? err.statusCode : 502;
+      const safeMessage =
+        statusCode === 503
+          ? err.message
+          : "AI audit failed. Verify GEMINI_API_KEY, model availability, and try again.";
+      console.error("[/api/analyze] Audit error:", err?.message || "Unknown error");
+      return sendJson(res, statusCode, { error: safeMessage });
+    }
+  } catch (err) {
+    console.error("[/api/analyze] Unhandled error:", err);
+    return sendJson(res, 500, {
+      error: "Internal server error while processing analysis request.",
     });
-  }
-
-  const runAnalysis = options.analyzeFn || analyzeCode;
-
-  try {
-    const result = await runAnalysis(validation.value);
-    return sendJson(res, 200, result);
-  } catch (err) {
-    const statusCode = err?.statusCode && Number.isInteger(err.statusCode) ? err.statusCode : 502;
-    const safeMessage =
-      statusCode === 503
-        ? err.message
-        : "AI audit failed. Verify GEMINI_API_KEY, model availability, and try again.";
-    console.error("[/api/analyze] Audit error:", err?.message || "Unknown error");
-    return sendJson(res, statusCode, { error: safeMessage });
   }
 }
 

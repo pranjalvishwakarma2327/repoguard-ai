@@ -121,6 +121,8 @@ test("isValidApiKey and maskSecret handle edge cases safely", () => {
   assert.equal(isValidApiKey("random-non-google-key-123456"), false);
   assert.equal(isValidApiKey("AIza short with spaces 12345"), false);
   assert.equal(isValidApiKey("AQ.short"), false);
+  assert.equal(isValidApiKey("AQ." + "1234567890123456"), false); // length 19 < 20
+  assert.equal(isValidApiKey("AQ." + "12345678901234567"), true); // length 20
   assert.equal(isValidApiKey(`  ${"AIza" + "SyDummyValidLookingKey123456"}  `), true);
   assert.equal(isValidApiKey(`  ${"AQ." + "Ab8RN6DummyValidKey123456789"}  `), true);
 
@@ -408,6 +410,32 @@ test("healthHandler reports status safely without leaking GEMINI_API_KEY and rej
     await healthHandler({ method: "POST" }, resPost);
     assert.equal(resPost.statusCode, 405);
     assert.equal(resPost.getHeader("allow"), "GET, HEAD");
+
+    // Top-level try/catch returns HTTP 200 degraded JSON instead of crashing
+    const resCrash = createMockRes();
+    await healthHandler(
+      {
+        get method() {
+          throw new Error("boom");
+        },
+      },
+      resCrash
+    );
+    assert.equal(resCrash.statusCode, 200);
+    assert.equal(resCrash.getJson().status, "degraded");
+
+    // Top-level try/catch in /api/analyze returns HTTP 500 JSON instead of crashing
+    const resAnalyzeCrash = createMockRes();
+    await handler(
+      {
+        get method() {
+          throw new Error("boom");
+        },
+      },
+      resAnalyzeCrash
+    );
+    assert.equal(resAnalyzeCrash.statusCode, 500);
+    assert.ok(resAnalyzeCrash.getJson().error);
   } finally {
     if (prevKey === undefined) {
       delete process.env.GEMINI_API_KEY;
