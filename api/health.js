@@ -1,72 +1,41 @@
-import {
-  DEFAULT_MODEL,
-  LANGUAGE_LABELS,
-  MAX_CODE_CHARS,
-  getConfiguredModel,
-  isValidApiKey,
-} from "../lib/validation.js";
-
-function sendJson(res, statusCode, payload) {
-  if (res.writableEnded) {
-    return;
-  }
-  res.statusCode = statusCode;
-  if (!res.headersSent) {
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Cache-Control", "no-store");
-  }
-  res.end(JSON.stringify(payload));
-}
-
-/**
- * HTTP handler for GET /api/health (compatible with Node http server & Vercel serverless).
- * Never exposes secret values and always returns JSON cleanly.
- *
- * @param {import("node:http").IncomingMessage} req
- * @param {import("node:http").ServerResponse} res
- */
 export default async function handler(req, res) {
   try {
     const method = String(req?.method || "GET").toUpperCase();
-
-    if (method !== "GET" && method !== "HEAD") {
-      if (!res.headersSent) {
-        res.setHeader("Allow", "GET, HEAD");
-      }
-      sendJson(res, 405, { error: "Method not allowed. Use GET /api/health." });
-      return;
-    }
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
 
     if (method === "HEAD") {
       res.statusCode = 200;
-      if (!res.headersSent) {
-        res.setHeader("Content-Type", "application/json; charset=utf-8");
-        res.setHeader("Cache-Control", "no-store");
-      }
-      if (!res.writableEnded) {
-        res.end();
-      }
+      if (!res.writableEnded) res.end();
       return;
     }
 
-    sendJson(res, 200, {
-      status: "ok",
-      configured: isValidApiKey(process.env.GEMINI_API_KEY),
-      model: getConfiguredModel(),
-      maxCodeChars: MAX_CODE_CHARS,
-      supportedLanguages: Object.entries(LANGUAGE_LABELS).map(([id, label]) => ({
-        id,
-        label,
-      })),
-    });
+    if (method !== "GET") {
+      res.setHeader("Allow", "GET, HEAD");
+      res.statusCode = 405;
+      res.end(JSON.stringify({ ok: false, error: "Method not allowed" }));
+      return;
+    }
+
+    const key = String(process.env.GEMINI_API_KEY || "").trim();
+    res.statusCode = 200;
+    res.end(
+      JSON.stringify({
+        ok: true,
+        status: "ok",
+        configured: key.length >= 20,
+        model: String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim() || "gemini-2.5-flash",
+      })
+    );
   } catch (err) {
-    console.error("[/api/health] Unexpected error:", err);
-    sendJson(res, 200, {
-      status: "degraded",
-      configured: false,
-      model: DEFAULT_MODEL,
-      maxCodeChars: MAX_CODE_CHARS,
-      error: "Health check encountered an internal error.",
-    });
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.end(
+      JSON.stringify({
+        ok: false,
+        status: "degraded",
+        message: err instanceof Error ? err.message : "Health check error",
+      })
+    );
   }
 }
