@@ -387,6 +387,29 @@ test("Vercel/Node handler enforces HTTP method, Content-Type, body size, and res
   );
   assert.equal(resErr.statusCode, 502);
   assert.equal(resErr.getJson().error.includes("internal upstream detail"), false);
+
+  // Self-contained handler returns 503 when GEMINI_API_KEY is missing/placeholder
+  const prevKey = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "your_gemini_api_key_here";
+  try {
+    const resNoKey = createMockRes();
+    await handler(
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: { code: "print('hello')", language: "python" },
+      },
+      resNoKey
+    );
+    assert.equal(resNoKey.statusCode, 503);
+    assert.match(resNoKey.getJson().error, /GEMINI_API_KEY/);
+  } finally {
+    if (prevKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = prevKey;
+    }
+  }
 });
 
 test("healthHandler reports status safely without leaking GEMINI_API_KEY and rejects POST", async () => {
