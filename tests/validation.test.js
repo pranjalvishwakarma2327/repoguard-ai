@@ -370,6 +370,32 @@ test("Vercel/Node handler enforces HTTP method, Content-Type, body size, and res
   assert.equal(resOk.getHeader("cache-control"), "no-store");
   assert.deepEqual(resOk.getJson(), { ok: true, language: "python" });
 
+  // Focus normalization maps frontend/alias values and defaults unknown focus strings to "full"
+  for (const [rawFocus, expectedFocus] of [
+    ["all", "full"],
+    ["full_audit", "full"],
+    ["bugs_security", "bugs"],
+    ["security_audit", "security"],
+    ["refactor", "refactor"],
+    ["tests", "tests"],
+    ["unknown_custom_focus", "full"],
+  ]) {
+    const resFocus = createMockRes();
+    await handler(
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: { code: "print('hello')", language: "python", focus: rawFocus },
+      },
+      resFocus,
+      {
+        analyzeFn: async (input) => ({ focus: input.focus }),
+      }
+    );
+    assert.equal(resFocus.statusCode, 200);
+    assert.equal(resFocus.getJson().focus, expectedFocus);
+  }
+
   // Upstream error surfaces concise message prefixed with "AI audit failed: "
   const resErr = createMockRes();
   await handler(
