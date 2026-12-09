@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RepoGuard AI — Code Audit, Security &amp; Unit Test Generator</title>
+    <meta
+      name="description"
+      content="RepoGuard AI: High-contrast AI code reviewer, complexity analyzer, security auditor, and unit test generator powered by @google/genai."
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand-group">
+          <div class="brand-mark" aria-hidden="true">RG</div>
+          <div>
+            <p class="eyebrow">Challenge 4 · Developer Tools &amp; AI Engineering</p>
+            <h1 class="site-title">RepoGuard AI</h1>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <div
+            id="api-status-pill"
+            class="status-pill"
+            role="status"
+            aria-live="polite"
+            aria-label="Backend Gemini API configuration status"
+          >
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="api-status-text">Checking API status…</span>
+          </div>
+
+          <button
+            id="theme-toggle"
+            type="button"
+            class="btn btn-secondary"
+            aria-pressed="false"
+            aria-label="Switch to high-contrast light theme"
+          >
+            Light Contrast
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container main-layout" tabindex="-1">
+      <section class="panel input-panel" aria-labelledby="input-section-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="input-section-heading">1. Submit Code for AI Audit</h2>
+            <p class="panel-subtitle" id="code-help-text">
+              Paste Python, JavaScript, or HTML/CSS code. Secrets stay on the backend via
+              <code>GEMINI_API_KEY</code>.
+            </p>
+          </div>
+          <div class="sample-bar" role="group" aria-label="Load sample vulnerable code snippets">
+            <span class="sample-label">Samples:</span>
+            <button
+              type="button"
+              class="btn btn-chip"
+              data-sample="python"
+              aria-label="Load sample Python code with security and complexity issues"
+            >
+              Python Sample
+            </button>
+            <button
+              type="button"
+              class="btn btn-chip"
+              data-sample="javascript"
+              aria-label="Load sample JavaScript code with XSS and logic bugs"
+            >
+              JS Sample
+            </button>
+            <button
+              type="button"
+              class="btn btn-chip"
+              data-sample="html-css"
+              aria-label="Load sample HTML and CSS code with accessibility and XSS flaws"
+            >
+              HTML/CSS Sample
+            </button>
+          </div>
+        </div>
+
+        <form id="audit-form" novalidate>
+          <div class="controls-grid">
+            <div class="field-group">
+              <label for="language-select">Language</label>
+              <select
+                id="language-select"
+                name="language"
+                aria-label="Select programming language for audit"
+              >
+                <option value="python">Python</option>
+                <option value="javascript">JavaScript</option>
+                <option value="html-css">HTML/CSS</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label for="focus-select">Audit Focus</label>
+              <select
+                id="focus-select"
+                name="focus"
+                aria-label="Select primary audit focus"
+              >
+                <option value="all">Full Audit (Bugs + Security + Refactor + Tests)</option>
+                <option value="bugs">Prioritize Bugs &amp; Complexity</option>
+                <option value="security">Prioritize Security &amp; Input Validation</option>
+                <option value="refactor">Prioritize Refactored Code &amp; Tests</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group editor-group">
+            <div class="editor-label-row">
+              <label for="code-input">Source Code</label>
+              <span id="char-counter" class="char-counter" aria-live="polite">
+                0 / 25,000 chars
+              </span>
+            </div>
+            <textarea
+              id="code-input"
+              name="code"
+              rows="14"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="Paste your Python, JavaScript, or HTML/CSS code here..."
+              aria-label="Paste source code to analyze"
+              aria-describedby="code-help-text char-counter shortcut-hint"
+              required
+            ></textarea>
+            <p id="shortcut-hint" class="field-hint">
+              Keyboard tip: Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (or <kbd>Cmd</kbd> +
+              <kbd>Enter</kbd>) inside the editor to run the audit.
+            </p>
+          </div>
+
+          <div class="form-actions">
+            <button
+              id="clear-btn"
+              type="button"
+              class="btn btn-secondary"
+              aria-label="Clear source code editor and reset results"
+            >
+              Clear Code
+            </button>
+            <button
+              id="analyze-btn"
+              type="submit"
+              class="btn btn-primary"
+              aria-label="Run AI code audit and generate refactored code and unit tests"
+            >
+              Run AI Audit
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <div
+        id="feedback-banner"
+        class="feedback-banner"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></div>
+
+      <section
+        id="results-section"
+        class="results-wrapper"
+        aria-labelledby="results-section-heading"
+        aria-live="polite"
+        aria-busy="false"
+      >
+        <div class="results-top-bar">
+          <h2 id="results-section-heading">2. Audit Report</h2>
+          <button
+            id="copy-report-btn"
+            type="button"
+            class="btn btn-secondary"
+            aria-label="Copy full audit report as Markdown"
+            disabled
+          >
+            Copy Full Markdown Report
+          </button>
+        </div>
+
+        <div id="empty-state" class="panel empty-state">
+          <h3>Ready to audit your code</h3>
+          <p>
+            Select a language, paste code (or load a sample snippet above), and choose
+            <strong>Run AI Audit</strong> to inspect bugs, Big-O complexity, security risks,
+            refactored code, and unit tests.
+          </p>
+        </div>
+
+        <div id="results-content" class="results-grid" hidden>
+          <!-- Summary Banner -->
+          <section class="panel summary-panel" aria-labelledby="summary-heading">
+            <div class="summary-header">
+              <div>
+                <h3 id="summary-heading">Audit Summary</h3>
+                <p id="summary-meta" class="meta-text"></p>
+              </div>
+              <div class="score-cluster">
+                <div class="metric-badge">
+                  <span class="metric-label">Score</span>
+                  <strong id="summary-score" class="metric-value">--</strong>
+                </div>
+                <div class="metric-badge">
+                  <span class="metric-label">Grade</span>
+                  <strong id="summary-grade" class="metric-value">--</strong>
+                </div>
+                <div class="metric-badge">
+                  <span class="metric-label">Security Risk</span>
+                  <strong id="summary-risk" class="metric-value">--</strong>
+                </div>
+              </div>
+            </div>
+            <p id="summary-overview" class="summary-overview"></p>
+          </section>
+
+          <!-- Pillar 1: Bug & Complexity Check -->
+          <section class="panel" aria-labelledby="bugs-heading">
+            <div class="section-heading-row">
+              <h3 id="bugs-heading">Bug &amp; Complexity Check</h3>
+              <span id="bugs-count-badge" class="count-badge">0 issues</span>
+            </div>
+
+            <div class="complexity-grid">
+              <div class="complexity-card">
+                <h4>Time Complexity</h4>
+                <p id="time-complexity-text">--</p>
+              </div>
+              <div class="complexity-card">
+                <h4>Space Complexity</h4>
+                <p id="space-complexity-text">--</p>
+              </div>
+              <div class="complexity-card">
+                <h4>Optimal Target</h4>
+                <p id="optimal-complexity-text">--</p>
+              </div>
+            </div>
+
+            <ul id="bug-issues-list" class="findings-list" aria-label="Detected bugs and logic issues"></ul>
+          </section>
+
+          <!-- Pillar 2: Security Audit -->
+          <section class="panel" aria-labelledby="security-heading">
+            <div class="section-heading-row">
+              <h3 id="security-heading">Security &amp; Input Validation Audit</h3>
+              <span id="security-count-badge" class="count-badge">0 findings</span>
+            </div>
+
+            <div class="validation-box">
+              <h4>Input Validation Posture</h4>
+              <p id="input-validation-text">--</p>
+            </div>
+
+            <ul
+              id="security-findings-list"
+              class="findings-list"
+              aria-label="Detected security vulnerabilities"
+            ></ul>
+          </section>
+
+          <!-- Pillar 3A: Refactored Code -->
+          <section class="panel code-panel" aria-labelledby="refactor-heading">
+            <div class="section-heading-row">
+              <h3 id="refactor-heading">Refactored Code</h3>
+              <button
+                id="copy-refactor-btn"
+                type="button"
+                class="btn btn-copy"
+                aria-label="Copy refactored code to clipboard"
+              >
+                Copy Refactored Code
+              </button>
+            </div>
+
+            <ul
+              id="refactor-improvements-list"
+              class="bullet-list"
+              aria-label="Summary of refactoring improvements"
+            ></ul>
+
+            <pre class="code-block" tabindex="0" aria-label="Refactored source code output"><code id="refactored-code-output"></code></pre>
+          </section>
+
+          <!-- Pillar 3B: Unit Tests -->
+          <section class="panel code-panel" aria-labelledby="tests-heading">
+            <div class="section-heading-row">
+              <div>
+                <h3 id="tests-heading">Generated Unit Tests</h3>
+                <p id="test-framework-text" class="meta-text"></p>
+              </div>
+              <button
+                id="copy-tests-btn"
+                type="button"
+                class="btn btn-copy"
+                aria-label="Copy generated unit tests to clipboard"
+              >
+                Copy Unit Tests
+              </button>
+            </div>
+
+            <ul
+              id="test-cases-list"
+              class="bullet-list"
+              aria-label="Covered unit test scenarios"
+            ></ul>
+
+            <pre class="code-block" tabindex="0" aria-label="Generated unit tests output"><code id="unit-tests-output"></code></pre>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>
+          <strong>RepoGuard AI</strong> · Built with <code>@google/genai</code> &amp; semantic
+          high-contrast HTML/CSS/JS.
+        </p>
+        <p>
+          API keys are read strictly on the backend via <code>process.env.GEMINI_API_KEY</code>.
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
