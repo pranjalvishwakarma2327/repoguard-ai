@@ -160,7 +160,7 @@ export function createAppServer() {
 const isMainModule =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
-if (isMainModule) {
+if (isMainModule && !process.env.VERCEL) {
   const server = createAppServer();
   server.listen(PORT, HOST, () => {
     const keyReady = isValidApiKey(process.env.GEMINI_API_KEY);

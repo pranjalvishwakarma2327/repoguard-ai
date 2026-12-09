@@ -1,5 +1,9 @@
-import { getConfiguredModel } from "./analyze.js";
-import { LANGUAGE_LABELS, MAX_CODE_CHARS, isValidApiKey } from "../lib/validation.js";
+import {
+  LANGUAGE_LABELS,
+  MAX_CODE_CHARS,
+  getConfiguredModel,
+  isValidApiKey,
+} from "../lib/validation.js";
 
 /**
  * HTTP handler for GET /api/health (compatible with Node http server & Vercel serverless).

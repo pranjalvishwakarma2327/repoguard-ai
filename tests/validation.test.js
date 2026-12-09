@@ -118,7 +118,11 @@ test("isValidApiKey and maskSecret handle edge cases safely", () => {
   assert.equal(isValidApiKey("example_key_123456789"), false);
   assert.equal(isValidApiKey("test_key_123456789012"), false);
   assert.equal(isValidApiKey("placeholder-1234567890"), false);
+  assert.equal(isValidApiKey("random-non-google-key-123456"), false);
+  assert.equal(isValidApiKey("AIza short with spaces 12345"), false);
+  assert.equal(isValidApiKey("AQ.short"), false);
   assert.equal(isValidApiKey(`  ${"AIza" + "SyDummyValidLookingKey123456"}  `), true);
+  assert.equal(isValidApiKey(`  ${"AQ." + "Ab8RN6DummyValidKey123456789"}  `), true);
 
   assert.equal(maskSecret("short"), "[REDACTED]");
   assert.equal(maskSecret("12345678"), "[REDACTED]");
@@ -127,12 +131,14 @@ test("isValidApiKey and maskSecret handle edge cases safely", () => {
 
 test("runDeterministicPreChecks covers Python, JavaScript, HTML/CSS, and clean inputs", () => {
   const fakeGoogleKey = "AIza" + "SySecretKey123456789012345";
+  const fakeAqKey = "AQ." + "Ab8RN6SecretAuthKey1234567890";
   const fakeAwsKey = "AKIA" + "IOSFODNN7EXAMPLE";
   const fakeSkKey = "sk-" + "demoTokenValue123456789012";
 
   const pyFindings = runDeterministicPreChecks(
     [
       `API_KEY = "${fakeGoogleKey}"`,
+      `AUTH_KEY = "${fakeAqKey}"`,
       `AWS_KEY = "${fakeAwsKey}"`,
       `subprocess.run(cmd, shell=True)`,
       `eval(user_expr)`,
@@ -140,9 +146,10 @@ test("runDeterministicPreChecks covers Python, JavaScript, HTML/CSS, and clean i
     ].join("\n"),
     "python"
   );
-  assert.equal(pyFindings.filter((f) => f.category === "hardcoded-secret").length, 2);
+  assert.equal(pyFindings.filter((f) => f.category === "hardcoded-secret").length, 3);
   assert.equal(pyFindings.filter((f) => f.category === "injection").length, 3);
   assert.equal(pyFindings.some((f) => f.description.includes(fakeGoogleKey)), false);
+  assert.equal(pyFindings.some((f) => f.description.includes(fakeAqKey)), false);
   assert.equal(pyFindings.some((f) => f.description.includes(fakeAwsKey)), false);
 
   const jsFindings = runDeterministicPreChecks(
@@ -384,7 +391,7 @@ test("Vercel/Node handler enforces HTTP method, Content-Type, body size, and res
 
 test("healthHandler reports status safely without leaking GEMINI_API_KEY and rejects POST", async () => {
   const prevKey = process.env.GEMINI_API_KEY;
-  const fakeKey = "AIza" + "SyHealthCheckTestKey1234567890";
+  const fakeKey = "AQ." + "Ab8RN6HealthCheckKey1234567890";
   process.env.GEMINI_API_KEY = fakeKey;
 
   try {

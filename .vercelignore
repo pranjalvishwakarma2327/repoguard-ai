@@ -1,0 +1,5 @@
+# Exclude local-only dev server, tests, and environment files from Vercel deployments
+server.js
+tests/
+.env*
+node_modules/

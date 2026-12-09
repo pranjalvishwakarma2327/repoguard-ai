@@ -1,12 +1,14 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import {
   MAX_BODY_BYTES,
+  getConfiguredModel,
   isValidApiKey,
   runDeterministicPreChecks,
   validateAnalyzePayload,
 } from "../lib/validation.js";
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
+export { getConfiguredModel };
+
 const ALLOWED_SEVERITIES = new Set(["critical", "high", "medium", "low"]);
 const ALLOWED_GRADES = new Set(["A", "B", "C", "D", "F"]);
 const ALLOWED_RISK_LEVELS = new Set(["critical", "high", "medium", "low", "none"]);
@@ -145,19 +147,6 @@ const SYSTEM_INSTRUCTION = [
   "3) Refactored Code & Unit Tests: produce clean, secure, well-validated refactored code in the same language (preserving intended behavior while fixing bugs and vulnerabilities) and comprehensive unit tests (using pytest for Python, node:test or Jest-compatible JS for JavaScript, and DOM/CSS validation & accessibility tests for HTML/CSS).",
   "Never include raw secret values verbatim in findings; redact secrets when referencing them.",
 ].join(" ");
-
-/**
- * Resolves the Gemini model name safely from environment configuration.
- *
- * @returns {string}
- */
-export function getConfiguredModel() {
-  const candidate = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
-  if (!/^[a-zA-Z0-9._-]+$/.test(candidate)) {
-    return DEFAULT_MODEL;
-  }
-  return candidate;
-}
 
 function normalizeSeverity(value) {
   const normalized = String(value || "medium").trim().toLowerCase();
