@@ -18,13 +18,16 @@ export default async function handler(req, res) {
     }
 
     const key = String(process.env.GEMINI_API_KEY || "").trim();
+    const defaultModel = "gemini-2.5-flash";
+    const fallbackModels = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
     res.statusCode = 200;
     res.end(
       JSON.stringify({
         ok: true,
         status: "ok",
         configured: key.length >= 20,
-        model: String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim() || "gemini-2.5-flash",
+        model: String(process.env.GEMINI_MODEL || defaultModel).trim() || defaultModel,
+        fallbackModels,
       })
     );
   } catch (err) {

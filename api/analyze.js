@@ -3,7 +3,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 const MAX_CODE_CHARS = 25000;
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_MODEL = "gemini-2.5-flash";
-const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
 
 const LANGUAGE_LABELS = Object.freeze({
   python: "Python",
