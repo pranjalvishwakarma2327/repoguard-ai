@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"];
+const DEFAULT_MODEL = "gemini-2.5-flash";
+const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
 const MAX_CODE_CHARS = 25000;
 const MAX_BODY_BYTES = 120000;
 
@@ -83,7 +83,7 @@ function sendJson(res, statusCode, payload) {
 function isValidApiKey(apiKey) {
   if (typeof apiKey !== "string") return false;
   const trimmed = apiKey.trim();
-  if (trimmed.length < 20 || /\s/.test(trimmed)) return false;
+  if (trimmed.length < 15 || /\s/.test(trimmed)) return false;
   const lower = trimmed.toLowerCase();
   if (
     lower.includes("your_") ||
@@ -93,7 +93,7 @@ function isValidApiKey(apiKey) {
   ) {
     return false;
   }
-  return trimmed.startsWith("AIza") || trimmed.startsWith("AQ.");
+  return true;
 }
 
 function maskSecret(value) {
@@ -419,38 +419,4 @@ export default async function handler(req, res) {
           config: {
             responseMimeType: "application/json",
             responseSchema: AUDIT_RESPONSE_SCHEMA,
-            temperature: 0.2,
-          },
-        });
-
-        const rawText = typeof response?.text === "string" ? response.text.trim() : "";
-        if (!rawText) {
-          throw new Error(`Empty response from model ${modelName}`);
-        }
-        parsedJson = JSON.parse(rawText);
-        usedModel = modelName;
-        lastError = null;
-        break;
-      } catch (err) {
-        lastError = err;
-      }
-    }
-
-    if (!parsedJson) {
-      const detail = lastError instanceof Error ? lastError.message : "Unknown Gemini error";
-      sendJson(res, 502, {
-        error: `AI audit failed: ${detail}`,
-      });
-      return;
-    }
-
-    const result = normalizeAuditResult(parsedJson, language, focus, preFindings, detectedSecrets);
-    sendJson(res, 200, {
-      ...result,
-      model: usedModel,
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unexpected server error.";
-    sendJson(res, 500, { error: `AI audit failed: ${message}` });
-  }
-}
+            temperature: 0.2
