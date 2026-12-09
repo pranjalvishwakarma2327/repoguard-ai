@@ -3,7 +3,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 const MAX_CODE_CHARS = 25000;
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_MODEL = "gemini-2.5-flash";
-const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
 const LANGUAGE_LABELS = Object.freeze({
   python: "Python",
@@ -586,7 +586,7 @@ function buildModelCandidates(primaryModel) {
 }
 
 function isRetryableModelError(err) {
-  const status = Number(err?.status ?? err?.statusCode ?? 0);
+  const status = Number(err?.status ?? err?.statusCode ?? err?.code ?? 0);
   if (status === 404 || status === 429 || status === 503) {
     return true;
   }
