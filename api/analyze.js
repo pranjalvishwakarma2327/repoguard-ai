@@ -3,6 +3,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 const MAX_CODE_CHARS = 25000;
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_MODEL = "gemini-2.5-flash";
+const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
 
 const LANGUAGE_LABELS = Object.freeze({
   python: "Python",
@@ -191,10 +192,10 @@ function isValidApiKey(apiKey) {
     return false;
   }
   if (trimmed.startsWith("AQ.")) {
-    return trimmed.length >= 20 && /^AQ\.[0-9A-Za-z._~+/=-]+$/.test(trimmed);
+    return trimmed.length >= 20;
   }
   if (trimmed.startsWith("AIza")) {
-    return trimmed.length >= 16 && /^AIza[0-9A-Za-z_-]+$/.test(trimmed);
+    return trimmed.length >= 16;
   }
   return false;
 }
@@ -579,6 +580,38 @@ function normalizeAuditResult(parsed, deterministicFindings, meta) {
   };
 }
 
+function buildModelCandidates(primaryModel) {
+  const ordered = [primaryModel, ...FALLBACK_MODELS];
+  return [...new Set(ordered.filter((m) => typeof m === "string" && m.trim().length > 0))];
+}
+
+function isRetryableModelError(err) {
+  const status = Number(err?.status ?? err?.statusCode ?? 0);
+  if (status === 404 || status === 429 || status === 503) {
+    return true;
+  }
+  const msg = String(err?.message || "");
+  if (/(api[_\s-]?key|unauthenticated|permission[_\s-]?denied|401|403)/i.test(msg)) {
+    return false;
+  }
+  return /(not[_\s-]?found|unknown model|unsupported|does not exist|quota|resource[_\s-]?exhausted|rate[_\s-]?limit|too many requests|429|404|unavailable|overloaded)/i.test(
+    msg
+  );
+}
+
+function formatConciseErrorMessage(err, apiKey) {
+  let msg = String(err?.message || "Unknown upstream error.")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (typeof apiKey === "string" && apiKey.trim().length >= 8) {
+    msg = msg.split(apiKey.trim()).join("[REDACTED]");
+  }
+  if (msg.length > 260) {
+    msg = `${msg.slice(0, 257)}...`;
+  }
+  return msg || "Unknown upstream error.";
+}
+
 async function analyzeCode(input, options = {}) {
   const apiKey = options.apiKey ?? process.env.GEMINI_API_KEY;
   if (!options.aiClient && !isValidApiKey(apiKey)) {
@@ -589,7 +622,8 @@ async function analyzeCode(input, options = {}) {
     throw error;
   }
 
-  const model = options.model || getConfiguredModel();
+  const primaryModel = options.model || getConfiguredModel();
+  const candidates = buildModelCandidates(primaryModel);
   const ai = options.aiClient || new GoogleGenAI({ apiKey: apiKey.trim() });
   const deterministicFindings = runDeterministicPreChecks(input.code, input.language);
 
@@ -615,22 +649,47 @@ async function analyzeCode(input, options = {}) {
     "</source_code>",
   ].join("\n\n");
 
-  const response = await ai.models.generateContent({
-    model,
-    contents: prompt,
-    config: {
-      systemInstruction: SYSTEM_INSTRUCTION,
-      responseMimeType: "application/json",
-      responseSchema: AUDIT_RESPONSE_SCHEMA,
-      temperature: 0.2,
-    },
-  });
+  let response = null;
+  let usedModel = primaryModel;
+  let lastError = null;
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const candidateModel = candidates[i];
+    try {
+      response = await ai.models.generateContent({
+        model: candidateModel,
+        contents: prompt,
+        config: {
+          systemInstruction: SYSTEM_INSTRUCTION,
+          responseMimeType: "application/json",
+          responseSchema: AUDIT_RESPONSE_SCHEMA,
+          temperature: 0.2,
+        },
+      });
+      usedModel = candidateModel;
+      lastError = null;
+      break;
+    } catch (err) {
+      lastError = err;
+      const hasNext = i < candidates.length - 1;
+      if (!hasNext || !isRetryableModelError(err)) {
+        break;
+      }
+      console.warn(
+        `[/api/analyze] Model "${candidateModel}" failed (${err?.message || "unknown"}); retrying fallback.`
+      );
+    }
+  }
+
+  if (!response) {
+    throw lastError || new Error("Gemini API did not return a response.");
+  }
 
   const parsed = parseJsonResponse(response.text);
   return normalizeAuditResult(parsed, deterministicFindings, {
     language: input.language,
     languageLabel: input.languageLabel,
-    model,
+    model: usedModel,
   });
 }
 
@@ -791,12 +850,11 @@ export default async function handler(req, res, options = {}) {
       return sendJson(res, 200, result);
     } catch (err) {
       const statusCode = err?.statusCode && Number.isInteger(err.statusCode) ? err.statusCode : 502;
-      const safeMessage =
-        statusCode === 503
-          ? err.message
-          : "AI audit failed. Verify GEMINI_API_KEY, model availability, and try again.";
-      console.error("[/api/analyze] Audit error:", err?.message || "Unknown error");
-      return sendJson(res, statusCode, { error: safeMessage });
+      const conciseError = formatConciseErrorMessage(err, process.env.GEMINI_API_KEY);
+      const responseError =
+        statusCode === 503 ? err.message : `AI audit failed: ${conciseError}`;
+      console.error("[/api/analyze] Audit error:", conciseError);
+      return sendJson(res, statusCode, { error: responseError });
     }
   } catch (err) {
     console.error("[/api/analyze] Unhandled error:", err);

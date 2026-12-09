@@ -370,7 +370,7 @@ test("Vercel/Node handler enforces HTTP method, Content-Type, body size, and res
   assert.equal(resOk.getHeader("cache-control"), "no-store");
   assert.deepEqual(resOk.getJson(), { ok: true, language: "python" });
 
-  // Unexpected internal error masks details behind 502
+  // Upstream error surfaces concise message prefixed with "AI audit failed: "
   const resErr = createMockRes();
   await handler(
     {
@@ -381,12 +381,12 @@ test("Vercel/Node handler enforces HTTP method, Content-Type, body size, and res
     resErr,
     {
       analyzeFn: async () => {
-        throw new Error("internal upstream detail");
+        throw new Error("Model gemini-2.5-flash is not found");
       },
     }
   );
   assert.equal(resErr.statusCode, 502);
-  assert.equal(resErr.getJson().error.includes("internal upstream detail"), false);
+  assert.equal(resErr.getJson().error, "AI audit failed: Model gemini-2.5-flash is not found");
 
   // Self-contained handler returns 503 when GEMINI_API_KEY is missing/placeholder
   const prevKey = process.env.GEMINI_API_KEY;
